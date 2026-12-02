@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c11">
+<title>TG Cloud Music</title>
+<style>
+  :root {
+    --bg: #0a0c11; --bg2: #0f1320; --card: #141a28; --line: #242c40;
+    --text: #e9edf7; --muted: #8b94ab; --accent: #6c8cff; --accent2: #35d0ba;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1100px 560px at 82% -12%, #1a2450 0%, transparent 62%), var(--bg);
+    color: var(--text); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh; padding: 18px 16px 180px; -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+  .logo { width: 44px; height: 44px; border-radius: 13px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; color: #08101c; font-weight: 800; font-size: 15px; }
+  h1 { font-size: 18px; margin: 0; }
+  .sub { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+  .card { background: linear-gradient(180deg, var(--card), var(--bg2)); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin: 0 0 12px; font-weight: 750; display: flex; justify-content: space-between; }
+  .tracks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow: auto; }
+  .tracks::-webkit-scrollbar { width: 8px; }
+  .tracks::-webkit-scrollbar-thumb { background: #25304a; border-radius: 8px; }
+  .track { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #101728; border: 1px solid transparent; transition: .15s; cursor: pointer; }
+  .track:hover { border-color: var(--line); background: #131c30; }
+  .track.active { border-color: rgba(108,140,255,.55); background: rgba(108,140,255,.1); }
+  .t-play { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; border: 1px solid var(--line); background: #16203a; color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .t-info { flex: 1; min-width: 0; }
+  .t-title { font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .player { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(10,14,24,.93); backdrop-filter: blur(18px); border-top: 1px solid var(--line); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  .player-inner { max-width: 960px; margin: 0 auto; }
+  .p-top { display: flex; align-items: center; gap: 12px; }
+  .p-art { width: 44px; height: 44px; border-radius: 11px; flex: 0 0 44px; background: #22304f; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 17px; overflow: hidden; }
+  .p-meta { flex: 1; min-width: 0; }
+  .p-title { font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-artist { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-controls { display: flex; align-items: center; gap: 8px; }
+  .pbtn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: #18223a; color: #fff; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .pbtn.main { width: 46px; height: 46px; border: 0; color: #08101c; font-size: 15px; font-weight: 800; background: linear-gradient(135deg, var(--accent), #8a6cff); }
+  .p-bar { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .time { font-size: 11.5px; color: var(--muted); min-width: 38px; text-align: center; }
+  input[type=range] { -webkit-appearance: none; height: 4px; border-radius: 999px; background: #26304a; outline: none; flex: 1; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+  #audio { position: absolute; width: 0; height: 0; opacity: 0; }
+  #loader { text-align: center; color: var(--muted); padding: 20px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="logo">TG</div>
+    <div>
+      <h1>Telegram Cloud Music</h1>
+      <p class="sub">Стриминг напрямую из твоего бота</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>Треки в облаке <span id="count"></span></h2>
+    <ul class="tracks" id="trackList">
+      <li id="loader">Загрузка треков из Telegram...</li>
+    </ul>
+  </section>
+</div>
+
+<div class="player">
+  <div class="player-inner">
+    <div class="p-top">
+      <div class="p-art" id="pArt">♪</div>
+      <div class="p-meta">
+        <div class="p-title" id="pTitle">Ничего не воспроизводится</div>
+        <div class="p-artist" id="pArtist">Нажмите на трек в списке</div>
+      </div>
+      <div class="p-controls">
+        <button class="pbtn" id="btnPrev">⏮</button>
+        <button class="pbtn main" id="btnPlay">▶</button>
+        <button class="pbtn" id="btnNext">⏭</button>
+      </div>
+    </div>
+    <div class="p-bar">
+      <span class="time" id="curTime">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0">
+      <span class="time" id="durTime">0:00</span>
+    </div>
+  </div>
+</div>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script>
+(function() {
+  // Используем относительный путь, так как HTML отдается с того же сервера
+  const API_BASE = '/api';
+
+  let tracks = [];
+  let currentIndex = -1;
+  const audio = document.getElementById('audio');
+  const listEl = document.getElementById('trackList');
+  
+  // Форматирование времени
+  const fmt = (s) => {
+    if (!isFinite(s) || s < 0) return '0:00';
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return m + ':' + (sec < 10 ? '0' : '') + sec;
+  };
+
+  // Обновление экрана блокировки (Media Session API)
+  const updateMediaSession = (track) => {
+    if (!('mediaSession' in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title,
+      artist: track.artist,
+      album: 'Telegram Cloud',
+      artwork: [{ src: 'https://via.placeholder.com/512', sizes: '512x512', type: 'image/jpeg' }]
+    });
+  };
+
+  // Отрисовка списка треков
+  function renderList() {
+    listEl.innerHTML = '';
+    document.getElementById('count').textContent = `(${tracks.length})`;
+    
+    if (tracks.length === 0) {
+      listEl.innerHTML = '<li style="text-align:center;color:gray;padding:20px">В облаке пока нет треков. Отправь ссылку боту.</li>';
+      return;
+    }
+
+    tracks.forEach((t, i) => {
+      const li = document.createElement('li');
+      li.className = 'track' + (i === currentIndex ? ' active' : '');
+      li.innerHTML = `
+        <div class="t-play">${i === currentIndex && !audio.paused ? '❚❚' : '▶'}</div>
+        <div class="t-info">
+          <div class="t-title">${t.title}</div>
+          <div class="t-sub">${t.artist}</div>
+        </div>
+      `;
+      li.onclick = () => playTrack(i);
+      listEl.appendChild(li);
+    });
+  }
+
+  // Воспроизведение трека
+  async function playTrack(index) {
+    if (index < 0 || index >= tracks.length) return;
+    
+    if (index === currentIndex && audio.src) {
+      if (audio.paused) audio.play();
+      else audio.pause();
+      return;
+    }
+
+    currentIndex = index;
+    const track = tracks[index];
+    
+    // Ссылка на наш бэкенд, который стримит файл из Telegram
+    audio.src = `${API_BASE}/stream/${track.id}`;
+    
+    document.getElementById('pTitle').textContent = track.title;
+    document.getElementById('pArtist').textContent = track.artist;
+    
+    updateMediaSession(track);
+    
+    try {
+      await audio.play();
+    } catch (e) {
+      console.error('Ошибка воспроизведения:', e);
+      alert('Не удалось запустить трек. Возможно, файл еще обрабатывается.');
+    }
+  }
+
+  function togglePlay() {
+    if (tracks.length === 0) return;
+    if (!audio.src) playTrack(currentIndex >= 0 ? currentIndex : 0);
+    else if (audio.paused) audio.play();
+    else audio.pause();
+  }
+
+  function nextTrack() {
+    if (tracks.length === 0) return;
+    playTrack((currentIndex + 1) % tracks.length);
+  }
+
+  function prevTrack() {
+    if (tracks.length === 0) return;
+    if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+    playTrack(currentIndex <= 0 ? tracks.length - 1 : currentIndex - 1);
+  }
+
+  // Загрузка треков с нашего сервера
+  async function loadTracks() {
+    try {
+      const res = await fetch(`${API_BASE}/tracks`);
+      if (!res.ok) throw new Error('Сервер не отвечает');
+      tracks = await res.json();
+      renderList();
+    } catch (e) {
+      listEl.innerHTML = `<li style="color:#ff5d6c;text-align:center;padding:20px">Ошибка загрузки: ${e.message}</li>`;
+    }
+  }
+
+  // Обработчики событий плеера
+  audio.addEventListener('play', () => { renderList(); document.getElementById('btnPlay').textContent = '❚❚'; });
+  audio.addEventListener('pause', () => { renderList(); document.getElementById('btnPlay').textContent = '▶'; });
+  audio.addEventListener('ended', nextTrack);
+  audio.addEventListener('timeupdate', () => {
+    if (!audio.duration) return;
+    document.getElementById('curTime').textContent = fmt(audio.currentTime);
+    document.getElementById('seek').value = (audio.currentTime / audio.duration) * 1000;
+  });
+  audio.addEventListener('loadedmetadata', () => {
+    document.getElementById('durTime').textContent = fmt(audio.duration);
+  });
+
+  // Кнопки управления
+  document.getElementById('btnPlay').onclick = togglePlay;
+  document.getElementById('btnNext').onclick = nextTrack;
+  document.getElementById('btnPrev').onclick = prevTrack;
+  document.getElementById('seek').addEventListener('input', (e) => {
+    if (audio.duration) audio.currentTime = (e.target.value / 1000) * audio.duration;
+  });
+
+  // Старт
+  loadTracks();
+})();
+</script>
+</body>
+</html>
